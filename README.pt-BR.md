@@ -5,6 +5,10 @@
 Porte não oficial de [Tuxemon](https://github.com/Tuxemon/Tuxemon), o RPG livre de capturar monstros escrito em Python.
 Tem a campanha "Spyder" inteira. ROM: `tuxemon.bin` (4 MB, salva na bateria). Para jogar: `./play.sh`.
 
+Testado num Mega Drive de verdade, com cartucho gravável:
+
+<img src="docs/screenshots/real-console.gif" width="400">
+
 <p>
 <img src="docs/screenshots/title.png" width="320">
 <img src="docs/screenshots/town.png" width="320">

@@ -5,6 +5,10 @@
 Unofficial port of [Tuxemon](https://github.com/Tuxemon/Tuxemon), the free monster-catching RPG written in Python.
 It has the whole "Spyder" campaign. ROM: `tuxemon.bin` (4 MB, with battery save). To play: `./play.sh`.
 
+Tested on a real Mega Drive with a flash cartridge:
+
+<img src="docs/screenshots/real-console.gif" width="400">
+
 <p>
 <img src="docs/screenshots/title.png" width="320">
 <img src="docs/screenshots/town.png" width="320">
