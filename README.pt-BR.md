@@ -32,6 +32,8 @@ Tem a campanha "Spyder" inteira. ROM: `tuxemon.bin` (4 MB, salva na bateria). Pa
 - Cores reduzidas às 4 paletas do console, sem pontilhado.
 - A tela de título tem a animação da abertura original (os 120 quadros); só os pedaços que mudam vão para a memória de vídeo,
   alguns por vez (`title_anim` em `tools/generate_pictures.py` e `src/menu.c`).
+- Grama alta: cada moita ganha pontas verde-amareladas mais claras, lados mais suaves, cantos arredondados e uma sombra suave,
+  para não parecer um bloco escuro no chão (`grass_variant` em `tools/convert_maps.py`).
 - Os fundos de batalha foram remontados para encher a tela sem esticar; o deserto usa outro fundo do próprio jogo e o interior foi
   desenhado para este porte.
 - O relógio é do próprio jogo (o console não tem um).

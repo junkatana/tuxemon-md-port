@@ -11,6 +11,40 @@ import gfx
 from common import GEN, db, map_events, map_names, sprite_path
 from tmx import Map
 
+# Tall grass (where wild monsters appear): in the original each clump is a square tile whose light leaves get lost in the
+# palette, so it reads as a dark block. Each clump gets lit tips, softer sides, rounded corners and a shadow (grass_variant).
+TALL_GRASS = ('core_outdoor', 1246)
+D, M, L, SH = (56, 80, 0), (56, 136, 48), (128, 192, 96), (24, 160, 104)      # its colours: outline, leaves, light leaves, shadow
+HL = (146, 206, 87)                                                             # brighter yellow-green light leaves, kept in the palette
+PINE = (136, 200, 104)                                                          # light green of the round pines, close to HL
+ROUND_PINES = {1319, 1320}                                                      # core_outdoor tiles: with these on the map the tips use
+                                                                                # PINE, or the pines lose their own light green
+def grass_variant(t, hl):
+    """t: the 16x16 tall grass tile (RGBA), hl: the colour of its light leaves. Returns the clump with lit tips on top,
+    a mid green outline at the sides, rounded corners and a soft shadow on the ground below."""
+    o = t.copy()
+    op = o[..., 3] > 127
+    rgb = lambda y, x: tuple(int(v) for v in t[y, x, :3])
+    def put(y, x, c, a=255): o[y, x, :3] = c; o[y, x, 3] = a
+    for y in range(16):
+        for x in range(16):
+            if op[y, x] and rgb(y, x) == L: put(y, x, hl)
+    edge = lambda y, x: op[y, x] and any(not (0 <= y + dy < 16 and 0 <= x + dx < 16) or not op[y + dy, x + dx]
+                                         for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    ys, xs = np.nonzero(op)
+    top, bot, lf, rt = ys.min(), ys.max(), xs.min(), xs.max()
+    for y in range(16):
+        for x in range(16):
+            if not edge(y, x): continue
+            if y <= top + 1: put(y, x, hl if (x + y) % 2 == 0 else M)          # lit tips
+            elif y >= bot: put(y, x, SH)                                        # the foot fades into a shadow
+            elif rgb(y, x) == D: put(y, x, M)                                   # softer sides
+    for y, x in ((top, lf), (top, rt), (bot, lf), (bot, rt), (top, lf + 1), (top, rt - 1)):
+        if op[y, x]: o[y, x, 3] = 0                                             # rounded corners
+    for x in range(16):
+        if op[bot, x] and x % 3 and bot + 1 < 16: put(bot + 1, x, SH)          # shadow on the ground
+    return o
+
 TILE0 = 16               # first video tile used by maps
 DIRS = ['up', 'down', 'left', 'right']
 OPP = [1, 0, 3, 2]
@@ -65,6 +99,8 @@ def collisions(m):
 
 def cell_frames(m, stack):
     """Draws one 16x16 block from its stack of gids; returns (list of frames, ticks per frame)."""
+    grass = stack[-1] if stack and isinstance(stack[-1], tuple) else None
+    if grass: stack = stack[:-1]
     ans = []
     for g in stack:
         f = m.find(g)
@@ -83,9 +119,19 @@ def cell_frames(m, stack):
             k = p[..., 3] > 127
             t[k] = p[k]
             t[k, 3] = 255
+        if grass:
+            ts = next(ts for _, ts in m.sets if ts.name == TALL_GRASS[0])
+            v = grass_variant(ts.tile(TALL_GRASS[1]), grass[1])
+            k = v[..., 3] > 127
+            t[k] = v[k]
         out.append(t)
     if all((o == out[0]).all() for o in out): return out[:1], 0
     return out, ticks
+
+
+def is_grass(m, g):
+    f = m.find(g)
+    return bool(f) and f[0].name == TALL_GRASS[0] and f[1] == TALL_GRASS[1]
 
 
 def sprite_hist(n):
@@ -98,6 +144,10 @@ def convert(name):
     m, events = map_events(name)
     above = [n.lower().startswith('above') for n, *_ in m.layers]
     stacks, cells = {}, [[None] * 2 for _ in range(m.w * m.h)]
+    grass = np.array([[any(vis and not a and is_grass(m, int(d[y, x])) for (n, d, vis, op), a in zip(m.layers, above)) for x in range(m.w)] for y in range(m.h)])
+    pines = any((f := m.find(int(g))) and f[0].name == TALL_GRASS[0] and f[1] in ROUND_PINES
+                for _, d, vis, _ in m.layers if vis for g in np.unique(d) if g)
+    hl = PINE if pines else HL
     for y in range(m.h):
         for x in range(m.w):
             for k in (0, 1):
@@ -106,6 +156,8 @@ def convert(name):
                     for i in range(len(s) - 1, 0, -1):
                         p = m.pixels(s[i])
                         if p is not None and (p[..., 3] > 127).all() and m.find(s[i])[1] not in m.find(s[i])[0].anim: s = s[i:]; break
+                if k == 0 and grass[y, x]:
+                    s = tuple(g for g in s if not is_grass(m, g)) + (('grass', hl),)
                 cells[y * m.w + x][k] = s
                 if s not in stacks: stacks[s] = cell_frames(m, s)
     quads = []                                      # every 8x8 piece: frames of MD colours + mask
@@ -121,7 +173,10 @@ def convert(name):
     H = np.stack([sum(gfx.hist(c.reshape(1, -1), k.reshape(1, -1))[0] for c, k in zip(cc, kk)) for cc, kk, _ in quads])
     used = H.sum(1) > 0
     uh = np.unique(H[used], axis=0)
-    pals, _, _ = gfx.fit_groups(uh, 2, seeds=6)
+    fixed = None
+    if grass.any():                                 # the light leaves of the tall grass keep their green in the first palette
+        fixed = [(int(gfx.to_md(np.array([[hl]], np.uint8))[0, 0]),), ()]
+    pals, _, _ = gfx.fit_groups(uh, 2, seeds=6, fixed=fixed)
     pals = [p + [p[0]] * (15 - len(p)) if p else [0] * 15 for p in pals]
     cost = np.stack([H @ gfx.DIST[:, p].min(1) for p in pals], 1)
     pal = cost.argmin(1)

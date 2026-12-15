@@ -32,6 +32,8 @@ It has the whole "Spyder" campaign. ROM: `tuxemon.bin` (4 MB, with battery save)
 - Colours reduced to the console's 4 palettes, without dithering.
 - The title screen plays the animation of the original opening (all 120 frames); only the cells that change are sent to the
   video memory, a few at a time (`title_anim` in `tools/generate_pictures.py` and `src/menu.c`).
+- Tall grass: each clump gets brighter yellow-green tips, softer sides, rounded corners and a soft shadow, so it no longer
+  reads as a dark block on the ground (`grass_variant` in `tools/convert_maps.py`).
 - The battle backgrounds were recomposed to fill the screen without stretching; the desert uses another background of the game and the
   indoor one was drawn for this port.
 - The clock is the game's own (the console has none).
