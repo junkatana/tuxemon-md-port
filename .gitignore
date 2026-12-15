@@ -1,0 +1,7 @@
+# the original game (clone it, see Building), what the build and the tests write, and the promotional material
+original/
+build/
+work/
+promo/
+*.gsv
+__pycache__/
